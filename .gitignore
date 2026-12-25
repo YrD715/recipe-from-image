@@ -1,0 +1,24 @@
+# This is a public repo. Keep all personal inputs and outputs out of Git.
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+Extracted Recipes/
+*.sqlite3*
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.bmp
+*.gif
+*.tif
+*.tiff
+*.heic
+*.heif
+*.avif
+*.JPG
+*.JPEG
+*.PNG
+*.HEIC
+*.WEBP
