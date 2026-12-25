@@ -165,7 +165,7 @@ def export(output, key, size, modified, status, text, confidence, review_all):
         pass
 
 
-def main(argv=None):
+def main(argv=None, progress=None, should_stop=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=APP.parent,
                         help="Image folder (default: parent of cloned repository)")
@@ -185,8 +185,16 @@ def main(argv=None):
         parser.error(f"Image folder does not exist: {root}")
     output = root / OUTPUT
     output.mkdir(exist_ok=True)
-    paths = list(images(root, args.recursive))
+    if progress:
+        progress({"phase": "discovering"})
+    paths = []
+    for path in images(root, args.recursive):
+        if should_stop and should_stop():
+            return 130
+        paths.append(path)
     print(f"Source: {root}\nOutput: {output}\nFound {len(paths)} images.", flush=True)
+    if progress:
+        progress({"phase": "ready", "total": len(paths), "done": 0, "counts": {}})
     if not paths:
         return 0
     db = open_index(output)
@@ -194,14 +202,26 @@ def main(argv=None):
     counts = Counter()
     new = 0
     interrupted = False
+    done = 0
+
+    def report(phase, key=""):
+        if progress:
+            progress({"phase": phase, "total": len(paths), "done": done,
+                      "current": key, "counts": dict(counts), "new": new})
+
     try:
         for i, path in enumerate(paths, 1):
+            if should_stop and should_stop():
+                interrupted = True
+                break
             key = path.relative_to(root).as_posix()
             try:
                 stat = path.stat()
             except OSError as exc:
                 print(f"[{i}/{len(paths)}] ERROR {key}: {exc}", flush=True)
                 counts["error"] += 1
+                done += 1
+                report("processed", key)
                 continue
             size, modified = stat.st_size, stat.st_mtime_ns
             cached = db.execute(
@@ -212,12 +232,19 @@ def main(argv=None):
                 export(output, key, size, modified, status, text, confidence, args.review_all)
                 counts[status] += 1
                 counts["cached"] += 1
+                done += 1
+                report("processed", key)
                 continue
             if args.limit is not None and new >= args.limit:
                 break
             if read is None:
+                report("loading", key)
                 print("Loading CPU OCR engine (first use may need internet for model setup)...", flush=True)
                 read = make_ocr()
+            if should_stop and should_stop():
+                interrupted = True
+                break
+            report("reading", key)
             print(f"[{i}/{len(paths)}] {key}", flush=True)
             new += 1
             try:
@@ -231,6 +258,8 @@ def main(argv=None):
                 save_result(db, key, size, modified, "error", error=str(exc))
                 counts["error"] += 1
                 print(f"    ERROR: {exc}", flush=True)
+            done += 1
+            report("processed", key)
     except KeyboardInterrupt:
         interrupted = True
         print("\nStopped. Completed images are saved; rerun to resume.", flush=True)
@@ -244,6 +273,7 @@ def main(argv=None):
     print(f"Recipes: {counts['recipe']}; needs review: {counts['review']}; "
           f"other text: {counts['other_text']}; no text: {counts['no_text']}; errors: {counts['error']}")
     print(f"Results: {output}")
+    report("stopped" if interrupted else "finished")
     return 130 if interrupted else (1 if counts["error"] else 0)
 
 
