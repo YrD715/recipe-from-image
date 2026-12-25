@@ -1,7 +1,8 @@
 import tempfile
 import unittest
 from pathlib import Path
-from extract_recipes import classify, images, open_index, save_result, export
+from unittest.mock import patch
+from extract_recipes import classify, images, open_index, save_result, export, main
 
 
 class RecipeTests(unittest.TestCase):
@@ -54,6 +55,27 @@ class RecipeTests(unittest.TestCase):
             self.assertFalse((root / "Other Text").exists())
             export(root, "a.jpg", 1, 2, "other_text", "Some text", .9, True)
             self.assertEqual(len(list((root / "Other Text").glob("*.txt"))), 1)
+
+
+    def test_progress_stop_and_resume(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name in ("a.jpg", "b.jpg", "c.jpg"):
+                (root / name).touch()
+            events = []
+            def should_stop():
+                return any(e.get("done") == 1 for e in events)
+            with patch("extract_recipes.make_ocr") as factory:
+                factory.return_value.return_value = ("Ingredients\n1 cup flour\n2 eggs", .95)
+                self.assertEqual(main(["--source", temp], events.append, should_stop), 130)
+                self.assertEqual(factory.return_value.call_count, 1)
+                self.assertEqual(events[-1]["phase"], "stopped")
+                events.clear()
+                self.assertEqual(main(["--source", temp], events.append), 0)
+                self.assertEqual(factory.return_value.call_count, 3)
+                self.assertEqual(events[-1]["done"], 3)
+                self.assertEqual(events[-1]["counts"]["cached"], 1)
+                self.assertEqual(events[-1]["counts"]["recipe"], 3)
 
 
 if __name__ == "__main__":
