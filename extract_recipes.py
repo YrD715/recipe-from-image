@@ -169,7 +169,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=APP.parent,
                         help="Image folder (default: parent of cloned repository)")
-    parser.add_argument("--recursive", action="store_true", help="Include subfolders")
+    parser.add_argument("--recursive", dest="recursive", action="store_true", default=True,
+                        help="Include subfolders (default)")
+    parser.add_argument("--top-level-only", dest="recursive", action="store_false",
+                        help="Only scan images directly in the source folder")
     parser.add_argument("--limit", type=int, help="Maximum new images to OCR this run")
     parser.add_argument("--rescan", action="store_true", help="Ignore cached OCR results")
     parser.add_argument("--review-all", action="store_true",
