@@ -9,33 +9,47 @@ Keep the public Git repository in a separate child folder of the main picture di
 Example:
 
 ```text
-Pictures/
+Photos/
   venv/
   recipe-from-image/
   Camera/
   Facebook/
+  Google Photos/
   Screenshots/
   Any other picture folders/
   Extracted Recipes/       (created automatically)
 ```
 
-Open PowerShell in the main picture folder (the parent of Camera, Facebook, etc.). Use 64-bit Python 3.10–3.13. If you already created the new venv there, skip the first command.
+Open PowerShell in the main Photos folder (the parent of Camera, Facebook, Google Photos, etc.). Use 64-bit Python 3.10–3.13. If the venv already exists, skip the first command.
 
 ```powershell
 py -m venv venv
 git clone https://github.com/YrD715/recipe-from-image.git
-.\recipe-from-image\run.cmd --limit 20
+.\recipe-from-image\start-ui.cmd
 ```
 
-The launcher uses the existing venv without activating it, installs dependencies if needed, and starts the scanner. Internet access is needed for initial dependency and OCR model setup. Close LM Studio to free memory.
-
-Check the output from the first 20 images, then scan the whole collection:
+If you already cloned the repository, update it instead:
 
 ```powershell
-.\recipe-from-image\run.cmd
+git -C recipe-from-image pull
+.\recipe-from-image\start-ui.cmd
 ```
 
-All nested picture folders are scanned automatically. Add more folders later and run the same command; unchanged files that were successfully processed will not be OCR'd again. Virtual environments, the repository itself, hidden directories and the output directory are excluded.
+The launcher uses Photos/venv/Scripts/python.exe (or .venv), installs OCR and PyQt6 dependencies if needed, and opens the desktop application. No activation or additional venv is required. You can also double-click start-ui.cmd inside the repository in File Explorer.
+
+1. Confirm the main Photos folder is selected. All nested picture folders are included by default.
+2. Click Test 20 images to process up to 20 new pictures.
+3. Review the output, then click Scan / Resume to process the rest.
+4. Click Stop after current image to safely interrupt a scan; then resume whenever ready.
+5. Click Open recipes, Needs review or All results to view the output in File Explorer.
+
+The progress bar counts pictures checked during this run, including cached pictures. Recipe and review counts include cached results; Reused is a subset of the status counts. The test button limits new OCR attempts, not cached pictures checked.
+
+Initial dependency and OCR model setup needs internet. Close LM Studio to free memory. The window remains responsive while OCR runs on a worker thread. Stopping may take until an active OCR operation or model initialization finishes.
+
+Add additional picture folders later and click Scan / Resume again; unchanged files that were successfully processed will not be OCR'd again. Virtual environments, the repository itself, hidden directories and the output directory are excluded.
+
+The original command-line launcher, run.cmd, is still available for automation.
 
 ## Results
 
